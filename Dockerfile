@@ -1,7 +1,8 @@
 ARG CUDA_VERSION=12.9.1
 FROM nvidia/cuda:${CUDA_VERSION}-cudnn-devel-ubuntu24.04 AS base
 
-ARG DEEPEP_COMMIT=5e5c89dde869bed56b3995ca9f1d1b5916526aab
+ARG DEEPEP_BRANCH=v1
+ARG DEEPEP_COMMIT=cc08484e90d295ab492203d750470e666403ae43
 ENV NVSHMEM_HOME=/workspace/nvshmem/install
 ENV MPI_HOME=/usr/lib/x86_64-linux-gnu/openmpi
 ENV PATH="${PATH}:/usr/local/nvidia/bin" \
@@ -80,7 +81,9 @@ RUN CUDA_MAJOR=$(echo ${CUDA_VERSION} | cut -d'.' -f1) && pip uninstall nvidia-n
 
 # Install DeepEP
 WORKDIR /workspace
-RUN git clone https://github.com/jiiwang/DeepEP.git && cd DeepEP && git checkout ${DEEPEP_COMMIT}
+RUN git clone -b ${DEEPEP_BRANCH} https://github.com/jiiwang/DeepEP.git && \
+    cd DeepEP && \
+    git checkout ${DEEPEP_COMMIT}
 WORKDIR /workspace/DeepEP
 # Modify DeepEP to enable NIC PE mapping for NVSHMEM (Deprecate when DeepEP fixes in upstream))
 RUN    sed -i "/'NVSHMEM_IBGDA_NUM_RC_PER_PE'/a \\            os.environ['NVSHMEM_ENABLE_NIC_PE_MAPPING'] = '1'\n            local_rank = os.environ['LOCAL_RANK'] if 'LOCAL_RANK' in os.environ else self.rank % 8\n            os.environ['NVSHMEM_HCA_LIST'] = f'mlx5_{local_rank}:1'\n            print(f\"Setting {self.rank} to use {local_rank}\", flush=True)" deep_ep/buffer.py 
